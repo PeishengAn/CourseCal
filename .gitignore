@@ -1,1 +1,5 @@
 coursecal.db*
+*.backups/
+.coursecal-stage-*/
+*.db
+*.db-*

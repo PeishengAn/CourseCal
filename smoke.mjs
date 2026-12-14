@@ -1,3 +1,4 @@
+import { acceptBookings } from "./acceptance.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 async function account(name, code) {
@@ -11,6 +12,10 @@ async function account(name, code) {
     if (r.headers.has("set-cookie"))
       cookie = r.headers.get("set-cookie").split(";")[0];
     const body = await r.json();
+    if (ok === "race") {
+      assert([200, 400].includes(r.status), action + ": " + body.error);
+      return { status: r.status, ...body };
+    }
     assert.equal(r.status, ok ? 200 : 400, action + ": " + body.error);
     return body;
   }
@@ -498,3 +503,5 @@ assert.equal((await teacher("state")).me, null);
 console.log(
   "PASS private schedules, invitations, accounts, approval, roles, conflicts, atomic moves, capacity, closure, suspension",
 );
+
+await acceptBookings({ account, admin, invite });

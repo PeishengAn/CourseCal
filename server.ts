@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { dirname, join } from "node:path";
 import { createServer } from "node:http";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
@@ -291,6 +293,23 @@ setInterval(() => {
     console.error(error);
   }
 }, 60000).unref();
+// Keep snapshot creation and integrity checks off the HTTP event loop.
+function scheduleBackups() {
+  if (
+    process.env.COURSECAL_AUTO_BACKUP === "0" ||
+    process.env.COURSECAL_DB === ":memory:"
+  )
+    return;
+  const script = join(dirname(process.argv[1]), "backup.mjs");
+  function tick() {
+    execFile(process.execPath, [script, "auto"], (error, stdout, stderr) => {
+      if (error) console.error("自动备份失败", stderr || error.message);
+      else if (stdout) console.log("自动备份完成", stdout.trim());
+      setTimeout(tick, 3600000).unref();
+    });
+  }
+  tick();
+}
 createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader(
@@ -1155,4 +1174,4 @@ createServer(async (req, res) => {
       }),
     );
   }
-}).listen(Number(process.env.PORT || 3000), "127.0.0.1");
+}).listen(Number(process.env.PORT || 3000), "127.0.0.1", scheduleBackups);
